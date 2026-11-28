@@ -1,0 +1,5 @@
+#!/bin/sh
+# The host session ended: reset the phone side so it drops its old session.
+mkdir -p /tmp/avio-link
+touch /tmp/avio-link/reset-request
+exit 0
