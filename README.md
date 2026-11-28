@@ -14,3 +14,10 @@ The Rust side lives in `avio-bridge`.
 Versioning: `<kernel version>-avio.<n>` for builds (for example `6.18.39-avio.1`), with the repo
 itself following Semantic Versioning and Conventional Commits. Nothing released yet.
 Flashing is not automated here yet (see the wiki todo, one-command updater).
+
+## USB id
+
+`rootfs/etc/avio-link/usb-id` holds `<vid> <pid>`. It is `1209:0001`, the shared pid.codes test
+id, for development only. Request a PID at https://pid.codes (pull request, open-source hardware
+only) before sharing builds, then change that one file. Avio should match the device on
+vendor id, product id and the product string `Avio Link`.

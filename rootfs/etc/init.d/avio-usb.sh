@@ -47,8 +47,12 @@ usb_serial() {
     [ -d $CFG/usb_gadget ] || { log 'usb: no configfs gadget support'; return 1; }
     if [ ! -d "$G" ]; then
         mkdir "$G" || return 1
-        echo 0x1d6b > "$G/idVendor"
-        echo 0x0104 > "$G/idProduct"
+        # USB id from /etc/avio-link/usb-id ("<vid> <pid>", hex). Default is the pid.codes
+        # test id 1209:0001 (shared, development only); replace it with the assigned PID.
+        _vid=0x1209; _pid=0x0001
+        [ -r /etc/avio-link/usb-id ] && read -r _vid _pid < /etc/avio-link/usb-id
+        echo "$_vid" > "$G/idVendor"
+        echo "$_pid" > "$G/idProduct"
         mkdir "$G/strings/0x409"
         echo Avio > "$G/strings/0x409/manufacturer"
         echo 'Avio Link' > "$G/strings/0x409/product"
