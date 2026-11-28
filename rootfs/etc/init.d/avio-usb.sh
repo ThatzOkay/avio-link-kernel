@@ -10,14 +10,15 @@
 
 AVIO_DIR=/tmp/avio-link
 AVIO_FFS=/dev/avio-ffs
-AVIO_BRIDGE=/usr/sbin/avio-bridge
-AVIO_LINKD=/usr/sbin/avio-linkd
+AVIO_BRIDGE=${AVIO_BRIDGE:-/usr/sbin/avio-bridge}
+AVIO_LINKD=${AVIO_LINKD:-/usr/sbin/avio-linkd}
+AVIO_HOOKS=${AVIO_HOOKS:-/etc/avio-link/hooks}
 
 avio_start() { # name pidfile logfile command...
     _n=$1; _p=$2; _l=$3; shift 3
     alive "$_p" && return 0
     mkdir -p "$AVIO_DIR"
-    setsid sh -c 'echo $$ > "$0"; exec "$@" >> "$1" 2>&1' "$_p" "$_l" "$@" < /dev/null > /dev/null 2>&1 &
+    setsid sh -c 'echo $$ > "$0"; _o=$1; shift; exec "$@" >> "$_o" 2>&1' "$_p" "$_l" "$@" < /dev/null > /dev/null 2>&1 &
     log "avio: started $_n"
 }
 
@@ -86,5 +87,5 @@ usb_serial() {
 avio_services() {
     [ -x $AVIO_BRIDGE ] && [ -e $AVIO_FFS/ep0 ] && avio_start bridge $AVIO_DIR/bridge.pid /tmp/avio-bridge.log $AVIO_BRIDGE android
     [ -x $AVIO_LINKD ] && [ -e /dev/hidg0 ] && \
-        avio_start linkd $AVIO_DIR/linkd.pid /tmp/avio-linkd.log $AVIO_LINKD
+        avio_start linkd $AVIO_DIR/linkd.pid /tmp/avio-linkd.log $AVIO_LINKD --hooks $AVIO_HOOKS
 }

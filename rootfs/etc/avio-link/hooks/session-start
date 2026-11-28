@@ -7,5 +7,5 @@ touch $D/reset-request
 i=0
 while [ -e $D/reset-request ] && [ $i -lt 30 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i + 1)); done
 i=0
-while [ "$(cat $D/phone-state 2>/dev/null)" != 1 ] && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+while [ "$(cat $D/phone-state 2>/dev/null)" != 1 ] && [ $i -lt 8 ]; do sleep 1; i=$((i + 1)); done
 exit 0
