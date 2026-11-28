@@ -21,3 +21,8 @@ Flashing is not automated here yet (see the wiki todo, one-command updater).
 id, for development only. Request a PID at https://pid.codes (pull request, open-source hardware
 only) before sharing builds, then change that one file. Avio should match the device on
 vendor id, product id and the product string `Avio Link`.
+
+## License
+
+GPL-2.0-only (see `LICENSE`), because everything here is a patch, configuration or device tree for
+the Linux kernel, which is GPL-2.0-only. Distributed modified versions must stay open.
