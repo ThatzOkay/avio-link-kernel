@@ -15,6 +15,19 @@ Versioning: `<kernel version>-avio.<n>` for builds (for example `6.18.39-avio.1`
 itself following Semantic Versioning and Conventional Commits. Nothing released yet.
 Flashing is not automated here yet (see the wiki todo, one-command updater).
 
+## USB ports and network
+
+- USB-A (`ci_hdrc.0`) is host-only for the phone; see the `usbotg1` comment in the DTS for why it
+  is not `otg`.
+- USB-C (`ci_hdrc.1`) is the gadget port: `rootfs/etc/init.d/avio-usb.sh` builds one configfs
+  gadget with a CDC-ACM serial console (first, always present) and CDC-NCM. The kernel's built-in
+  `android_usb` gadget is released first, otherwise it holds the only UDC.
+- The dongle is `10.10.10.1` on `ncm0` (`rootfs/etc/udhcpd-ncm.conf` hands the host an address in
+  `10.10.10.100-200`; the Wi-Fi AP side is `192.168.50.2`). `avio-bridge` starts once `ncm0` has its
+  address and listens on that address only.
+- `/etc/avio-link/key` (the pairing key) is on the jffs2 rootfs, so a rootfs flash erases it and
+  the dongle must be paired again.
+
 ## USB id
 
 `rootfs/etc/avio-link/usb-id` holds `<vid> <pid>`. It is `1209:0001`, the shared pid.codes test
