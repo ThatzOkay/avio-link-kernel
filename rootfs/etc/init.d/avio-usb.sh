@@ -83,6 +83,10 @@ usb_serial() {
         [ -x $AVIO_BRIDGE ] && log 'usb: FunctionFS not ready, binding without it'
         rm -f "$G/configs/c.1/ffs.avio"
     fi
+    # The kernel's built-in android_usb gadget takes the only UDC (ci_hdrc.0 is host-only)
+    # unless it is released first; without this the bind below fails as "busy".
+    [ -e /sys/bus/gadget/devices/gadget.0/driver ] && \
+        echo gadget.0 > /sys/bus/gadget/drivers/android_usb/unbind 2>/dev/null
     echo ci_hdrc.1 > "$G/UDC" && log 'usb: Avio Link gadget bound to ci_hdrc.1' || log 'usb: gadget bind failed'
     avio_services
 }
