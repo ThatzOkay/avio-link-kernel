@@ -104,9 +104,14 @@
 	/delete-node/ camera@3c;
 };
 
-/* Both connectors are dual-role in the vendor board DT. */
+/*
+ * Both connectors are dual-role in the vendor board DT. usbotg1 is the USB-A host port and
+ * its VBUS is an always-on external supply (GPIO1_IO07): the SoC's VBUS-valid sense never
+ * toggles, so the ChipIdea OTG state machine (dr_mode "otg") never sees a_vbus_vld, times
+ * out into a_vbus_err and drops port power about once a second. Host-only has no state machine.
+ */
 &usbotg1 {
-	dr_mode = "otg";
+	dr_mode = "host";
 	disable-over-current;
 	status = "okay";
 };
