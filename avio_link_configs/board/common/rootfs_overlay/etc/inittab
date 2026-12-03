@@ -1,0 +1,6 @@
+::sysinit:/etc/init.d/rcS
+::respawn:/etc/init.d/supervise
+::respawn:/etc/init.d/ledstatus
+::respawn:/sbin/getty -n -l /bin/sh -L 115200 ttyGS0 vt100
+::askfirst:/bin/sh
+::ctrlaltdel:/bin/reboot
