@@ -1,0 +1,57 @@
+#!/bin/sh
+# USB gadget on ci_hdrc.1 like the rootfs makes it (ACM + NCM), then 10.10.10.1/24 on ncm0 with DHCP
+# for the host and a shell on telnet :23 and :2323, and one on ttyGS0.
+CFG=/sys/kernel/config/usb_gadget
+G=$CFG/g1
+n=0
+until [ -e /sys/class/udc/ci_hdrc.1 ]; do
+    n=$((n + 1))
+    [ $n -gt 30 ] && { echo "net-up: no ci_hdrc.1 UDC after 30 s (dmesg | tail)"; exit 1; }
+    sleep 1
+done
+if [ ! -d $G ]; then
+    mkdir $G
+    echo 0x1209 > $G/idVendor
+    echo 0x0001 > $G/idProduct
+    echo 0x0200 > $G/bcdUSB
+    echo 0xEF > $G/bDeviceClass
+    echo 0x02 > $G/bDeviceSubClass
+    echo 0x01 > $G/bDeviceProtocol
+    mkdir $G/strings/0x409
+    echo Avio > $G/strings/0x409/manufacturer
+    echo 'Avio Link Rescue' > $G/strings/0x409/product
+    echo cp2a-rescue > $G/strings/0x409/serialnumber
+    mkdir $G/configs/c.1 $G/configs/c.1/strings/0x409
+    echo 'Avio Link Rescue' > $G/configs/c.1/strings/0x409/configuration
+    mkdir $G/functions/acm.usb0 $G/functions/ncm.usb0
+    echo 02:00:00:00:00:01 > $G/functions/ncm.usb0/dev_addr
+    echo 02:00:00:00:00:02 > $G/functions/ncm.usb0/host_addr
+    ln -s $G/functions/acm.usb0 $G/configs/c.1/acm.usb0
+    ln -s $G/functions/ncm.usb0 $G/configs/c.1/ncm.usb0
+fi
+# The built-in android_usb gadget takes the only UDC unless it is released first.
+[ -e /sys/bus/gadget/devices/gadget.0/driver ] && \
+    echo gadget.0 > /sys/bus/gadget/drivers/android_usb/unbind 2>/dev/null
+echo ci_hdrc.1 > $G/UDC || { echo "net-up: binding ci_hdrc.1 failed (dmesg | tail)"; exit 1; }
+n=0
+until [ -d /sys/class/net/ncm0 ]; do
+    n=$((n + 1))
+    [ $n -gt 10 ] && { echo "net-up: no ncm0"; exit 1; }
+    sleep 1
+done
+ifconfig ncm0 10.10.10.1 netmask 255.255.255.0 up
+cat > /etc/udhcpd.conf <<EOC
+start 10.10.10.100
+end 10.10.10.200
+interface ncm0
+lease_file /tmp/udhcpd.leases
+pidfile /var/run/udhcpd.pid
+option subnet 255.255.255.0
+option lease 3600
+EOC
+touch /tmp/udhcpd.leases
+udhcpd /etc/udhcpd.conf
+telnetd -l /bin/sh -p 23
+telnetd -l /bin/sh -p 2323
+( while [ -c /dev/ttyGS0 ]; do setsid cttyhack sh </dev/ttyGS0 >/dev/ttyGS0 2>&1; sleep 1; done ) &
+echo "net-up: ncm0 10.10.10.1, telnet :23 :2323, shell on ttyGS0"

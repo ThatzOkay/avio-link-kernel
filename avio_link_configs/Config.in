@@ -1,0 +1,3 @@
+source "$BR2_EXTERNAL_AVIO_LINK_PATH/package/avio-bridge/Config.in"
+source "$BR2_EXTERNAL_AVIO_LINK_PATH/package/ledd/Config.in"
+source "$BR2_EXTERNAL_AVIO_LINK_PATH/package/rescue-initramfs/Config.in"
