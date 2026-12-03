@@ -47,6 +47,9 @@ define RESCUE_INITRAMFS_INSTALL_TARGET_CMDS
 	{ \
 		echo "dir /bin 0755 0 0"; \
 		echo "dir /sbin 0755 0 0"; \
+		echo "dir /usr 0755 0 0"; \
+		echo "dir /usr/bin 0755 0 0"; \
+		echo "dir /usr/sbin 0755 0 0"; \
 		echo "dir /dev 0755 0 0"; \
 		echo "dir /proc 0755 0 0"; \
 		echo "dir /sys 0755 0 0"; \

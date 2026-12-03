@@ -15,7 +15,7 @@ mount -t devtmpfs devtmpfs /dev
 mkdir -p /dev/pts /sys/kernel/config /var/run /var/lib/misc /tmp /mnt/root
 mount -t devpts devpts /dev/pts
 mount -t configfs configfs /sys/kernel/config
-export PATH=/bin:/sbin
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 echo "avio-link rescue initramfs" > /dev/console
 
 # No module is ever loaded by the kernel's modprobe helper here.
