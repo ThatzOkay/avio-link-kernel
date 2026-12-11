@@ -53,5 +53,7 @@ touch /tmp/udhcpd.leases
 udhcpd /etc/udhcpd.conf
 telnetd -l /bin/sh -p 23
 telnetd -l /bin/sh -p 2323
-( while [ -c /dev/ttyGS0 ]; do setsid cttyhack sh </dev/ttyGS0 >/dev/ttyGS0 2>&1; sleep 1; done ) &
+# No cttyhack: on a TIOCGSERIAL tty it re-opens /dev/ttyS<line>, which does not exist here, and the shell ends up
+# off ttyGS0. A session leader that opens the tty itself gets it as controlling tty.
+( while [ -c /dev/ttyGS0 ]; do setsid sh -c 'exec sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1'; sleep 1; done ) &
 echo "net-up: ncm0 10.10.10.1, telnet :23 :2323, shell on ttyGS0"
