@@ -8,19 +8,25 @@
 # staged kernel blocks, which needs the wiped environment block and the catalogue in mtd0.
 # Run docker compose run cp2a first, then this, then re-run it to repack (post-image picks the parts up).
 #
-# Needs python3 with lzo, and openssl. CARLINKIT_DIR points at the checkout with cp2a-re and kernel-work.
+# Needs python3 with lzo (python3-lzo) and openssl. The image tools are in scripts/image-tools; the base image
+# (carlinkit-base-pre-rootfs.bin, the vendor U-Boot and catalogue) is downloaded from ludwig-v's public
+# repository at a pinned commit and sha256-checked, unless BASE points at a copy.
+# Also writes the whole flash image, images/kernel-cp2a/cp2a-full-16M.bin (for an SPI programmer or a release).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-CARLINKIT_DIR="${CARLINKIT_DIR:-$HOME/Projects/ReverseEngineering/Carlinkit}"
-BASE="${BASE:-$CARLINKIT_DIR/cp2a-re/Kernel/tools/carlinkit-base-pre-rootfs.bin}"
-TOOLS="$CARLINKIT_DIR/kernel-work/image"
+TOOLS="$(cd "$(dirname "$0")" && pwd)/image-tools"
 OUT="$REPO/images/kernel-cp2a"
 CONSOLE="${CONSOLE:-vendor}"
+BASE_COMMIT=b437135316275a5d3c375bdd1ceac2a6bcf1315b
+BASE_SHA256=0e5e39d0e8eb385015770accf4390e9e5636dfe72084b82491ad5df42190f277
+BASE="${BASE:-$REPO/images/cache/carlinkit-base-pre-rootfs.bin}"
 
-for f in "$BASE" "$TOOLS/build_image.py"; do
-    [ -f "$f" ] || { echo "missing $f (set CARLINKIT_DIR)" >&2; exit 1; }
-done
+if [ ! -f "$BASE" ]; then
+    mkdir -p "$(dirname "$BASE")"
+    curl -fsSL -o "$BASE" "https://raw.githubusercontent.com/ludwig-v/wireless-carplay-dongle-reverse-engineering/$BASE_COMMIT/Kernel/tools/carlinkit-base-pre-rootfs.bin"
+fi
+echo "$BASE_SHA256  $BASE" | sha256sum -c - >/dev/null || { echo "base image $BASE has the wrong sha256" >&2; exit 1; }
 
 WORK="$(mktemp -d -p "$REPO/images" .kernel-parts.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
@@ -42,6 +48,7 @@ PY
 )
 
 mkdir -p "$OUT"
+cp "$WORK/image.bin" "$OUT/cp2a-full-16M.bin"
 head -c $((0x40000)) "$WORK/image.bin" > "$OUT/uboot.bin"
 dd if="$WORK/image.bin" of="$OUT/kernel.bin" bs=$((0x10000)) skip=4 count=$((0x340000 / 0x10000)) status=none
 ls -l "$OUT"

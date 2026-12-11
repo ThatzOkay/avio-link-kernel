@@ -17,6 +17,8 @@ itself following Semantic Versioning and Conventional Commits. Nothing released 
 ## Build and flash
 
 ```sh
+git clone --depth 1 --branch 2026.02.3 https://github.com/buildroot/buildroot.git buildroot
+avio_link_configs/scripts/fetch-vendor.sh          # Broadcom firmware into board/cp2a/vendor (not in git)
 docker compose run --rm cp2a                       # Buildroot image + update package in images/
 avio_link_configs/scripts/build-kernel-parts.sh    # kernel.bin + uboot.bin (re-run `docker compose run --rm cp2a` after to repack)
 avio_link_configs/scripts/update-dongle.py         # send the package, run the device-side check, write nothing
@@ -32,6 +34,24 @@ The dongle reboots by itself during the final readback, so the connection often 
 `FLASH-VERIFIED` arrives. The updater accepts that as success only if every written partition printed
 `[flash] <name> verified`, there is no ABORT/FAIL/DIFFERS line, and the dongle's uptime is shorter than the
 time since the flash started (it really rebooted). Anything else is reported as a failed flash.
+
+`fetch-vendor.sh` takes the BCM4358 Bluetooth patch, Wi-Fi firmware and nvram from the public Carlinkit driver
+pack in ludwig-v's repository (pinned commit, sha256 checked). `BCM4358A3.hcd` and `fw_bcm4358_ag_apsta.bin`
+match the stock dongle byte for byte; the pack's nvram files differ from the stock dongle's own, so Wi-Fi with
+them is untested. If you already have your own files in `board/cp2a/vendor/` do not run it, it overwrites them.
+
+### ssh
+
+Without `board/cp2a/vendor/root/.ssh/authorized_keys` the image allows `root` without a password, but only on
+`10.10.10.1` (the USB NCM link), never on the Wi-Fi AP. With a key installed, dropbear runs key-only on every
+interface. The host key is generated on the first boot.
+
+### Releases
+
+`release-please` keeps a release PR open from the Conventional Commits on `main`; merging it tags `vX.Y.Z`
+and `.github/workflows/release.yml` builds the image and attaches `cp2a-full-16M-vX.Y.Z.bin` (the whole 16 MiB
+flash, for an SPI programmer), the update tar and `SHA256SUMS`. The full image contains the vendor's signed
+U-Boot from the public base image. `workflow_dispatch` with a tag rebuilds the assets of an existing release.
 
 ## Rescue initramfs
 

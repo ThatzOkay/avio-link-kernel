@@ -30,6 +30,8 @@ setsid /usr/sbin/ledd 350 750 800 450 </dev/null >/dev/null 2>&1 &
 log "boot: kernel $(uname -r)"
 start_ssh
 usb_serial
+# without a key ssh only listens on ncm0, which usb_serial has just brought up
+start_ssh
 # The rescue initramfs sets /etc/avio-link/boot-pending before it hands over; once ncm0 has its
 # address and ssh listens, this boot counts as good and the next one may go to the rootfs again.
 if ip addr show dev ncm0 2>/dev/null | grep -q 'inet 10.10.10.1/' && alive /tmp/dropbear/dropbear.pid; then

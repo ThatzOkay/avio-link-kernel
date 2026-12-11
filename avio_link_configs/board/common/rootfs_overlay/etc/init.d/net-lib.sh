@@ -41,8 +41,17 @@ start_ssh() {
         dropbearkey -t ed25519 -f "$key" >/dev/null 2>&1 || key=/tmp/dropbear/host_key
         [ -s "$key" ] || dropbearkey -t ed25519 -f "$key" >/dev/null 2>&1
     fi
-    dropbear -s -j -k -p 22 -p 2222 -P /tmp/dropbear/dropbear.pid -r "$key" \
-        && log 'ssh: dropbear listening on 22 and 2222' || log 'ssh: dropbear FAILED to start'
+    if grep -q '^ssh-' /root/.ssh/authorized_keys 2>/dev/null; then
+        # A key is installed: key-only login on every interface.
+        dropbear -s -j -k -p 22 -p 2222 -P /tmp/dropbear/dropbear.pid -r "$key" \
+            && log 'ssh: dropbear listening on 22 and 2222 (key only)' || log 'ssh: dropbear FAILED to start'
+    else
+        # No key yet (a fresh release image): root without a password, but only on the point-to-point
+        # USB NCM link, never on the Wi-Fi AP. Waits for ncm0 (the next supervise cycle retries).
+        has_ip ncm0 10.10.10.1 || return 1
+        dropbear -B -j -k -p 10.10.10.1:22 -p 10.10.10.1:2222 -P /tmp/dropbear/dropbear.pid -r "$key" \
+            && log 'ssh: no authorized_keys, dropbear passwordless on 10.10.10.1 only' || log 'ssh: dropbear FAILED to start'
+    fi
 }
 
 start_udhcpd() { # conf pidfile
