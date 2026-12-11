@@ -220,15 +220,30 @@ def main():
             dongle.run(f"rm -rf {DEV_DIR}", check=False)
             die("not confirmed, nothing was written")
     say("flashing (a few minutes), do not unplug")
-    verified, _ = dongle.flash_and_reboot(args.only)
+    started = time.time()
+    verified, lines = dongle.flash_and_reboot(args.only)
     if not verified:
-        die("flash not verified: the dongle was NOT rebooted by this script. See the log above; the old rootfs may be "
-            "damaged, recovery is the SPI clip with the backups")
+        # The connection can drop during the final readback, before FLASH-VERIFIED is printed: the dongle
+        # reboots by itself once the rootfs under its running shell has been replaced. Every partition
+        # was read back identical when it was written, so accept that, but only if all of them said so,
+        # nothing reported a problem, and the dongle really rebooted (checked below).
+        want = {"rootfs"} | ({"kernel", "uboot"} if kernel else set())
+        done = {l.split()[1] for l in lines if l.startswith("[flash] ") and l.endswith(" verified") and len(l.split()) == 3}
+        bad = [l for l in lines if any(w in l for w in ("ABORT", "FAIL", "DIFFERS"))]
+        if bad or not want <= done:
+            die("flash not verified: the dongle was NOT rebooted by this script. See the log above; the old rootfs may be "
+                "damaged, recovery is the SPI clip with the backups")
+        say("connection dropped after " + ", ".join(sorted(done)) + " verified, before the final line: "
+            "waiting for the dongle to reboot to confirm")
 
     say("verified, dongle is rebooting" + (" (first boot after a kernel update takes longer; keep power on)" if kernel else ""))
     time.sleep(10)
     if not dongle.wait_reachable(420 if kernel else 240):
         die("dongle did not come back over ssh in time (check the NCM interface and its DHCP lease)")
+    up = dongle.run("cut -d. -f1 /proc/uptime", timeout=20, check=False).strip()
+    if not verified and not (up.isdigit() and int(up) < time.time() - started):
+        die(f"the dongle did not reboot after the flash (uptime {up or '?'} s): the partitions are written and verified, "
+            "reboot it by hand (echo b > /proc/sysrq-trigger)")
     say("back:", dongle.run("uname -r; cat /etc/avio-link/version; pgrep -l avio; tail -4 /tmp/boot.log",
                             timeout=20, check=False).replace("\n", " | "))
     say("done")
