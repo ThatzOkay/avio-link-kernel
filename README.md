@@ -13,7 +13,41 @@ The Rust side lives in `avio-bridge`.
 
 Versioning: `<kernel version>-avio.<n>` for builds (for example `6.18.39-avio.1`), with the repo
 itself following Semantic Versioning and Conventional Commits. Nothing released yet.
-Flashing is not automated here yet (see the wiki todo, one-command updater).
+
+## Build and flash
+
+```sh
+docker compose run --rm cp2a                       # Buildroot image + update package in images/
+avio_link_configs/scripts/build-kernel-parts.sh    # kernel.bin + uboot.bin (re-run `docker compose run --rm cp2a` after to repack)
+avio_link_configs/scripts/update-dongle.py         # send the package, run the device-side check, write nothing
+avio_link_configs/scripts/update-dongle.py --flash # then ask, flash, reboot, wait for the dongle
+```
+
+Rebuilding the zImage (or the rescue initramfs, which is inside it) needs `build-kernel-parts.sh` again, or the
+package ships the old kernel. Kernel and U-Boot parts are always written together; `--only rootfs` writes
+just the rootfs. `update-dongle.py` talks to `root@10.10.10.1` over the NCM link and keeps one ssh session
+open while writing.
+
+The dongle reboots by itself during the final readback, so the connection often drops before
+`FLASH-VERIFIED` arrives. The updater accepts that as success only if every written partition printed
+`[flash] <name> verified`, there is no ABORT/FAIL/DIFFERS line, and the dongle's uptime is shorter than the
+time since the flash started (it really rebooted). Anything else is reported as a failed flash.
+
+## Rescue initramfs
+
+The kernel has a built-in initramfs (`avio_link_configs/package/rescue-initramfs`) that hands over to the
+jffs2 rootfs, unless the previous boot never finished: init creates `/etc/avio-link/boot-pending` before
+`switch_root` and `rcS` removes it once `ncm0` and ssh are up. A marker left behind keeps the next boot in
+rescue (`touch /etc/avio-link/boot-pending; reboot` does that on purpose). In rescue:
+
+- `10.10.10.1` over USB NCM, `telnet 10.10.10.1` (port 23 and 2323; `retry` on either clears the marker and
+  reboots into the rootfs),
+- a shell on the ACM port (`/dev/ttyACM0` on the host) and on the UART,
+- USB-A is powered (GPIO1 pin 7, found by label as in the rootfs) and a FAT stick with `cp2a-recover.sh` at
+  its root is run as root. `scripts/cp2a-recover-clear-marker.sh` is such a script: it removes the marker
+  and reboots. The USB stick path with the port powered on its own, without a hub, still needs a hardware test.
+
+telnetd has no authentication: dev builds only. Last resort is the SPI clip with flashrom.
 
 ## USB ports and network
 
