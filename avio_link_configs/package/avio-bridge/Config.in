@@ -1,0 +1,13 @@
+config BR2_PACKAGE_AVIO_BRIDGE
+	bool "avio-bridge"
+	depends on BR2_arm
+	help
+	  The avio-link bridge for the dongle: Android Auto and CarPlay
+	  relay, control server for Avio, status web page and the
+	  Bluetooth stack supervisor. Installs the prebuilt armv7 release
+	  binary (static, musl) from GitHub.
+
+	  https://github.com/ThatzOkay/avio-bridge
+
+comment "avio-bridge needs an ARM target"
+	depends on !BR2_arm

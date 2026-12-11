@@ -1,0 +1,4 @@
+# Applets the boot scripts need that Buildroot's default busybox config leaves out:
+# udhcpd hands out the DHCP leases on the NCM link and the Wi-Fi AP, timeout guards modprobe.
+CONFIG_UDHCPD=y
+CONFIG_TIMEOUT=y

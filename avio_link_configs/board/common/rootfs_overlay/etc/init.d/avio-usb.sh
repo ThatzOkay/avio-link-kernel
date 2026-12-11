@@ -3,9 +3,6 @@
 # USB-C (ci_hdrc.1): native CDC-NCM uplink plus a CDC-ACM serial console.
 
 AVIO_USB_IP=${AVIO_USB_IP:-10.10.10.1/24}
-AVIO_DHCP_CONF=/tmp/udhcpd-ncm.conf
-AVIO_DHCP_PID=/tmp/udhcpd-ncm0.pid
-AVIO_DHCP_LEASES=/tmp/udhcpd-ncm0.leases
 
 # The avio-link bridge: Android Auto relay, control channel and web server in one binary.
 # It binds to the NCM address, so it starts only once ncm0 has its IP. The key it is paired
@@ -110,15 +107,10 @@ avio_services() {
     ip link set ncm0 up || return 1
     ip addr replace 10.10.10.1/24 dev ncm0 || return 1
 
-    alive /tmp/udhcpd-ncm0.pid && { avio_bridge; return 0; }
-
-    touch /tmp/udhcpd-ncm0.leases
-
-    udhcpd /etc/udhcpd-ncm.conf || {
-        log 'usb: NCM DHCP failed'
-        return 1
-    }
-
-    log 'usb: NCM DHCP started'
+    if ! alive /tmp/udhcpd-ncm0.pid; then
+        touch /tmp/udhcpd-ncm0.leases
+        start_udhcpd /etc/udhcpd-ncm.conf /tmp/udhcpd-ncm0.pid
+        log 'usb: NCM DHCP started'
+    fi
     avio_bridge
 }

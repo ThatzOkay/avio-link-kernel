@@ -1,0 +1,47 @@
+x-base: &base
+  build: .
+  image: avio-link-buildroot
+  volumes:
+    - .:/app
+    - dl:/app/buildroot/dl
+    - output:/app/buildroot/output
+  working_dir: /app/buildroot
+
+x-generate-image: &generate_image
+  <<: *base
+  command:
+    - bash
+    - -exc
+    - |
+      make BR2_EXTERNAL=../avio_link_configs/ \
+        O=output/$${BOARD_NAME} \
+        $${BOARD_NAME}_defconfig
+
+      make BR2_EXTERNAL=../avio_link_configs/ \
+        O=output/$${BOARD_NAME}
+
+      # post-image.sh writes the update package to /app/images
+      ls -l /app/images/avio-link-$${BOARD_NAME}-update-*.tar
+
+x-generate-toolchain: &generate_toolchain
+  <<: *base
+  command: bash /app/avio_link_configs/scripts/build-toolchain.sh
+
+services:
+  bash:
+    <<: *base
+    command: bash
+
+  cp2a:
+    <<: *generate_image
+    environment:
+      BOARD_NAME: cp2a
+
+  cp2a-toolchain:
+    <<: *generate_toolchain
+    environment:
+      BOARD_NAME: cp2a
+
+volumes:
+  dl:
+  output:

@@ -1,0 +1,18 @@
+diff --git a/fs/select.c b/fs/select.c
+--- a/fs/select.c
++++ b/fs/select.c
+@@ -456,11 +456,9 @@
+ 	return max;
+ }
+ 
+-#define POLLIN_SET (EPOLLRDNORM | EPOLLRDBAND | EPOLLIN | EPOLLHUP | EPOLLERR |\
+-			EPOLLNVAL)
+-#define POLLOUT_SET (EPOLLWRBAND | EPOLLWRNORM | EPOLLOUT | EPOLLERR |\
+-			 EPOLLNVAL)
+-#define POLLEX_SET (EPOLLPRI | EPOLLNVAL)
++#define POLLIN_SET (EPOLLRDNORM | EPOLLRDBAND | EPOLLIN | EPOLLHUP | EPOLLERR)
++#define POLLOUT_SET (EPOLLWRBAND | EPOLLWRNORM | EPOLLOUT | EPOLLERR)
++#define POLLEX_SET (EPOLLPRI)
+ 
+ static inline __poll_t select_poll_one(int fd, poll_table *wait, unsigned long in,
+ 				unsigned long out, unsigned long bit,

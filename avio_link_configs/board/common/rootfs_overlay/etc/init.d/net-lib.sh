@@ -47,7 +47,11 @@ start_ssh() {
 
 start_udhcpd() { # conf pidfile
     alive "$2" && return 0
-    udhcpd "$1" || log "dhcp: udhcpd $1 failed"
+    # BusyBox udhcpd ignores the pidfile key of its config, so run it in the foreground
+    # and write the pid file ourselves (same wrapper as avio_bridge); without it every
+    # supervise cycle starts another copy.
+    setsid sh -c 'echo $$ > "$1"; exec udhcpd -f "$2"' sh "$2" "$1" \
+        < /dev/null > /dev/null 2>&1 &
 }
 
 . /etc/init.d/avio-usb.sh
