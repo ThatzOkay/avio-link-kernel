@@ -1,0 +1,6 @@
+# Buildroot checkout, download cache, build output and generated device trees
+buildroot/
+dl/
+images/
+__pycache__/
+*.dtb
