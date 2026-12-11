@@ -1,0 +1,12 @@
+config BR2_PACKAGE_RESCUE_INITRAMFS
+	bool "rescue-initramfs"
+	depends on BR2_arm
+	help
+	  Built-in initramfs for the kernel image: a static busybox and the
+	  rescue /init (hands over to the jffs2 rootfs, or stays with a UART
+	  shell, ACM and telnet over NCM when the last rootfs boot failed).
+	  The kernel needs CONFIG_INITRAMFS_SOURCE pointing at
+	  $(BINARIES_DIR)/rescue-initramfs.list, see kernel.config.
+
+comment "rescue-initramfs needs an ARM target"
+	depends on !BR2_arm

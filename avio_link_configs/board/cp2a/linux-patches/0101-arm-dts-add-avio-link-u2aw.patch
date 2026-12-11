@@ -1,0 +1,10 @@
+--- a/arch/arm/boot/dts/nxp/imx/Makefile	2026-12-01 17:15:30.270293648 +0100
++++ b/arch/arm/boot/dts/nxp/imx/Makefile	2026-12-01 17:15:30.272293656 +0100
+@@ -340,6 +340,7 @@
+ 	imx6ul-tx6ul-mainboard.dtb \
+ 	imx6ul-var-som-concerto.dtb \
+ 	imx6ull-14x14-evk.dtb \
++	imx6ull-avio-link-u2aw.dtb \
+ 	imx6ull-colibri-aster.dtb \
+ 	imx6ull-colibri-emmc-aster.dtb \
+ 	imx6ull-colibri-emmc-eval-v3.dtb \

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Respawned by init: keeps the RGB LED in sync with the Wi-Fi state.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+. /etc/init.d/net-lib.sh
+while :; do
+    status_led
+    sleep 2
+done

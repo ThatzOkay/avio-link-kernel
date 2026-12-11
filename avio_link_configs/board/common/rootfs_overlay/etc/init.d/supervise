@@ -1,0 +1,21 @@
+#!/bin/sh
+# Respawned by init. SSH and the USB-stick hook are independent of Wi-Fi, so
+# they run every cycle; the radio is retried until it works.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+. /etc/init.d/net-lib.sh
+tick=0
+while :; do
+    start_ssh
+    usb_serial
+    usb_recovery
+    if [ -e /sys/class/net/wlan0 ]; then
+        wifi_services >/dev/null 2>&1
+    elif [ $((tick % 3)) = 0 ]; then
+        wifi_up
+    fi
+    if [ -e /sys/class/net/wlan0 ] && [ $((tick % 3)) = 1 ] && ! bt_ready; then
+        bt_up
+    fi
+    tick=$((tick + 1))
+    sleep 10
+done

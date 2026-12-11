@@ -1,0 +1,8 @@
+#!/bin/sh
+# Clears the boot marker so the next boot tries the rootfs again, then reboots.
+ROOT=/mnt/root
+grep -q " /mnt/root " /proc/mounts || mount -t jffs2 /dev/mtdblock2 $ROOT || { echo "retry: rootfs does not mount"; exit 1; }
+rm -f $ROOT/etc/avio-link/boot-pending
+sync
+echo "retry: marker cleared, rebooting"
+sync; reboot -f

@@ -1,0 +1,12 @@
+diff --git a/drivers/tty/serial/imx_earlycon.c b/drivers/tty/serial/imx_earlycon.c
+--- a/drivers/tty/serial/imx_earlycon.c
++++ b/drivers/tty/serial/imx_earlycon.c
+@@ -42,6 +42,8 @@
+ 
+ 	return 0;
+ }
++EARLYCON_DECLARE(imx21, imx_console_early_setup);
++EARLYCON_DECLARE(imx6q, imx_console_early_setup);
+ OF_EARLYCON_DECLARE(ec_imx6q, "fsl,imx6q-uart", imx_console_early_setup);
+ OF_EARLYCON_DECLARE(ec_imx21, "fsl,imx21-uart", imx_console_early_setup);
+ 

@@ -1,0 +1,75 @@
+#!/bin/busybox sh
+# PID 1 of the rescue initramfs baked into the kernel image. It hands over to the jffs2 rootfs
+# unless that rootfs looks broken, and otherwise stays here with the ways in that need no rootfs:
+# the shell on the UART, ACM on ttyGS0, 10.10.10.1 over USB NCM with telnetd on :23 and :2323, and
+# a FAT stick in USB-A with cp2a-recover.sh (usb-recover, same as the rootfs's usb_recovery).
+# DEV ONLY: telnetd has no authentication. Gate or drop this initramfs before sharing a build.
+#
+# Boot marker: /etc/avio-link/boot-pending on the jffs2. This init creates it right before
+# switch_root and /etc/init.d/rcS removes it once ncm0 and ssh are up. A marker found here means
+# the last boot of the rootfs never got that far, so this boot stays in rescue (`retry` clears it).
+# Enter on the UART within 1 s also stays.
+/bin/busybox --install -s
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mkdir -p /dev/pts /sys/kernel/config /var/run /var/lib/misc /tmp /mnt/root
+mount -t devpts devpts /dev/pts
+mount -t configfs configfs /sys/kernel/config
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+echo "avio-link rescue initramfs" > /dev/console
+
+# No module is ever loaded by the kernel's modprobe helper here.
+[ -w /proc/sys/kernel/modprobe ] && echo > /proc/sys/kernel/modprobe
+
+MARK=/etc/avio-link/boot-pending
+ROOT=/mnt/root
+ROOTDEV=
+for n in /sys/class/mtd/mtd[0-9]*; do
+    [ "$(cat $n/name 2>/dev/null)" = rootfs ] && ROOTDEV=/dev/mtdblock${n##*mtd}
+done
+
+why=
+if [ -z "$ROOTDEV" ]; then
+    why="no mtd named rootfs"
+elif ! timeout 30 mount -t jffs2 "$ROOTDEV" $ROOT; then
+    why="$ROOTDEV does not mount as jffs2"
+elif [ ! -x $ROOT/usr/sbin/avio-bridge ]; then
+    # A stock rootfs also has an /init; its userspace must not run on this kernel.
+    why="$ROOTDEV is not our rootfs (no /usr/sbin/avio-bridge)"
+elif [ -e $ROOT$MARK ]; then
+    why="the last boot of $ROOTDEV never brought ncm0 and ssh up"
+else
+    # Whatever reached the UART before the question is no answer to it.
+    stty -F /dev/console -icanon min 0 time 0 && cat /dev/console > /dev/null
+    stty -F /dev/console icanon
+    echo "rootfs $ROOTDEV is ours, switching in 1 s, Enter for the rescue shell" > /dev/console
+    if read -t 1 _ < /dev/console; then
+        why="Enter on the UART"
+    else
+        touch $ROOT$MARK && sync
+        umount /sys/kernel/config /dev/pts /sys /proc
+        mount -o move /dev $ROOT/dev
+        exec switch_root $ROOT /sbin/init
+    fi
+fi
+
+echo "rescue: staying in the initramfs: $why" > /dev/console
+echo "rescue: the rootfs is at $ROOT if it mounted; \`retry\` clears the boot marker and reboots" > /dev/console
+ifconfig lo 127.0.0.1 up
+hostname avio-rescue
+# USB-A VBUS enable (GPIO1 pin 7, same as the rootfs' rcS): without it the port has no power and a
+# stick in USB-A does nothing. 6.18 allocates the gpiochip base dynamically, so find GPIO1 by label.
+for c in /sys/class/gpio/gpiochip*; do
+    read -r l < $c/label 2>/dev/null
+    case $l in 209c000*)
+        read -r base < $c/base
+        v=$((base + 7))
+        echo $v > /sys/class/gpio/export 2>/dev/null
+        echo high > /sys/class/gpio/gpio$v/direction
+        break ;;
+    esac
+done
+net-up > /dev/console 2>&1 &
+usb-recover > /dev/console 2>&1 &
+exec setsid cttyhack sh

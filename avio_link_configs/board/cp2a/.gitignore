@@ -1,0 +1,2 @@
+# Proprietary Broadcom firmware and vendor binaries, see post-build.sh
+vendor/

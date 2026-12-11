@@ -1,0 +1,40 @@
+#!/bin/sh
+# Boot candidate for the flashed rootfs. Never aborts: SSH comes up first and
+# does not depend on the radio. Wi-Fi is started and
+# repaired by /etc/init.d/supervise (respawned from inittab).
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /run
+mkdir -p /dev/pts /tmp /var/lib
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /tmp
+chmod 1777 /tmp
+# dbus (started by avio-bridge) and bluetoothd need these: /var/lib/dbus is a symlink to /tmp/dbus.
+mkdir -p /run/dbus /tmp/dbus
+dbus-uuidgen --ensure 2>/dev/null
+hostname avio-link
+ifconfig lo up
+# USB-A VBUS enable (GPIO1 pin 7, as stock init_gpio.sh): without it the port has no power.
+. /etc/init.d/net-lib.sh
+_v=$(gpio1_num 7)
+echo $_v > /sys/class/gpio/export 2>/dev/null
+echo high > /sys/class/gpio/gpio$_v/direction
+# RGB status LED: WS2812B on GPIO 3, bit-banged by ledd (see investigation/led).
+_l=$(gpio1_num 3)
+echo $_l > /sys/class/gpio/export 2>/dev/null
+echo out > /sys/class/gpio/gpio$_l/direction
+echo '800A49 0 0' > /tmp/led.cmd
+setsid /usr/sbin/ledd 350 750 800 450 </dev/null >/dev/null 2>&1 &
+log "boot: kernel $(uname -r)"
+start_ssh
+usb_serial
+# The rescue initramfs sets /etc/avio-link/boot-pending before it hands over; once ncm0 has its
+# address and ssh listens, this boot counts as good and the next one may go to the rootfs again.
+if ip addr show dev ncm0 2>/dev/null | grep -q 'inet 10.10.10.1/' && alive /tmp/dropbear/dropbear.pid; then
+    rm -f /etc/avio-link/boot-pending
+else
+    log 'boot: ncm0 or ssh did not come up, boot-pending stays for the rescue initramfs'
+fi
+exit 0

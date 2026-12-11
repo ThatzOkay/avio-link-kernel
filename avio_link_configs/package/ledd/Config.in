@@ -1,0 +1,10 @@
+config BR2_PACKAGE_LEDD
+	bool "ledd"
+	depends on BR2_arm
+	help
+	  Freestanding WS2812B status LED daemon for the CP2A (GPIO1_IO03,
+	  bit-banged through /dev/mem). Reads "RRGGBB on_ms off_ms" from
+	  /tmp/led.cmd. No libc, raw ARM EABI syscalls.
+
+comment "ledd needs an ARM target"
+	depends on !BR2_arm
