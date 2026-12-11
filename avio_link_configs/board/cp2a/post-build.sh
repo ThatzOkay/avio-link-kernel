@@ -3,9 +3,11 @@
 # A dongle that does not boot has to be reflashed with the SPI clip, so everything that would only show
 # up as "nothing happens" at boot fails the build here instead.
 #
-# vendor/ holds, copied from a working dongle or the Carlinkit firmware:
+# vendor/ holds the files that are not in git:
 #   lib/firmware/bcm/{BCM4358A3.hcd,fw_bcm4358_ag_apsta.bin,nvram_4358.txt,nvram_4358_1_ant.txt}
-#   root/.ssh/authorized_keys     the public key(s) that may log in (dropbear runs key-only)
+#       scripts/fetch-vendor.sh downloads them from the public Carlinkit driver pack (pinned, sha256 checked)
+#   root/.ssh/authorized_keys     optional: the public key(s) that may log in. With a key dropbear runs
+#       key-only on every interface; without one it allows root without a password on the NCM link only.
 set -euo pipefail
 
 TARGET_DIR="$1"
@@ -17,17 +19,22 @@ required=(
     lib/firmware/bcm/fw_bcm4358_ag_apsta.bin
     lib/firmware/bcm/nvram_4358.txt
     lib/firmware/bcm/nvram_4358_1_ant.txt
-    root/.ssh/authorized_keys
 )
 for f in "${required[@]}"; do
     [ -f "$VENDOR/$f" ] || fail "missing $VENDOR/$f (the dongle would not work without it)"
 done
-grep -q '^ssh-' "$VENDOR/root/.ssh/authorized_keys" || fail "$VENDOR/root/.ssh/authorized_keys has no public key"
+KEYS="$VENDOR/root/.ssh/authorized_keys"
+if [ -f "$KEYS" ]; then
+    grep -q '^ssh-' "$KEYS" || fail "$KEYS has no public key"
+else
+    echo "post-build: no $KEYS, the image allows passwordless root ssh on the NCM link only" >&2
+    KEYS=
+fi
 
 install -d "$TARGET_DIR/lib/firmware/bcm"
 install -m 0644 "$VENDOR"/lib/firmware/bcm/* "$TARGET_DIR/lib/firmware/bcm/"
 install -d -m 0700 "$TARGET_DIR/root/.ssh"
-install -m 0600 "$VENDOR/root/.ssh/authorized_keys" "$TARGET_DIR/root/.ssh/authorized_keys"
+[ -z "$KEYS" ] || install -m 0600 "$KEYS" "$TARGET_DIR/root/.ssh/authorized_keys"
 
 # Scripts that init runs or sources must be executable and start with a shebang (the overlay once
 # lost its exec bits and the dongle booted into nothing).

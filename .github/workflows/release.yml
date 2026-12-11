@@ -1,0 +1,82 @@
+name: release
+
+# release-please keeps a release PR open from the Conventional Commits on main. Merging it tags vX.Y.Z,
+# and this workflow then builds the CP2A image and attaches it to the release. workflow_dispatch builds
+# and attaches the image to an existing tag.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and attach the image to (for example v0.1.0)
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Buildroot checkout
+        run: git clone --depth 1 --branch 2026.02.3 https://github.com/buildroot/buildroot.git buildroot
+
+      - name: Tools
+        run: sudo apt-get -q update && sudo apt-get -q -y install python3-lzo openssl curl
+
+      - name: Broadcom firmware from the public driver pack
+        run: avio_link_configs/scripts/fetch-vendor.sh
+
+      - name: Build image (Buildroot in docker)
+        env:
+          AVIO_VERSION: ${{ env.TAG }}
+        run: |
+          mkdir -p images
+          # the container user is uid 1000, the runner's is not
+          sudo chmod -R a+rwX "$GITHUB_WORKSPACE"
+          docker compose build
+          docker compose run --rm cp2a
+
+      - name: Kernel parts, full image and repack
+        env:
+          AVIO_VERSION: ${{ env.TAG }}
+        run: |
+          avio_link_configs/scripts/build-kernel-parts.sh
+          docker compose run --rm cp2a
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd images
+          cp kernel-cp2a/cp2a-full-16M.bin "cp2a-full-16M-$TAG.bin"
+          sha256sum "cp2a-full-16M-$TAG.bin" avio-link-cp2a-update-*.tar > SHA256SUMS
+          gh release upload "$TAG" "cp2a-full-16M-$TAG.bin" avio-link-cp2a-update-*.tar SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"

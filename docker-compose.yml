@@ -36,6 +36,7 @@ services:
     <<: *generate_image
     environment:
       BOARD_NAME: cp2a
+      AVIO_VERSION: ${AVIO_VERSION:-dev}
 
   cp2a-toolchain:
     <<: *generate_toolchain
