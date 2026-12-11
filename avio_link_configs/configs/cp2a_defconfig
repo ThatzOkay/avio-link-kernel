@@ -129,6 +129,7 @@ BR2_PACKAGE_BLUEZ5_UTILS_DEPRECATED=y
 # Avio Link bridge (prebuilt release binary)
 # ------------------------------------------------------------
 BR2_PACKAGE_AVIO_BRIDGE=y
+BR2_PACKAGE_AOSP_PATCHRAM=y
 BR2_PACKAGE_LEDD=y
 BR2_PACKAGE_RESCUE_INITRAMFS=y
 

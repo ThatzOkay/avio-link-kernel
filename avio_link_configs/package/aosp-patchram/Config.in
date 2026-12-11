@@ -1,0 +1,7 @@
+config BR2_PACKAGE_AOSP_PATCHRAM
+	bool "aosp-patchram"
+	help
+	  Broadcom UART Bluetooth firmware loader (AOSP
+	  system/bluetooth brcm_patchram_plus). Uploads the .hcd patch,
+	  sets the baud rate and BD address, and attaches the HCI line
+	  discipline.
