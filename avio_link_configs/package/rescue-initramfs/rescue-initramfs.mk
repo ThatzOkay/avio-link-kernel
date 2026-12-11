@@ -63,6 +63,7 @@ define RESCUE_INITRAMFS_INSTALL_TARGET_CMDS
 		echo "file /init $(RESCUE_INITRAMFS_DIR_)/initramfs/init 0755 0 0"; \
 		echo "file /sbin/net-up $(RESCUE_INITRAMFS_DIR_)/initramfs/sbin/net-up 0755 0 0"; \
 		echo "file /sbin/retry $(RESCUE_INITRAMFS_DIR_)/initramfs/sbin/retry 0755 0 0"; \
+		echo "file /sbin/usb-recover $(RESCUE_INITRAMFS_DIR_)/initramfs/sbin/usb-recover 0755 0 0"; \
 	} > $(BINARIES_DIR)/rescue-initramfs.list
 endef
 

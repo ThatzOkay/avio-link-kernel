@@ -1,0 +1,31 @@
+#!/bin/sh
+# Rescue twin of usb_recovery in the rootfs' net-lib.sh: same stick, same file names. USB-A is a
+# host port; a FAT stick gets dmesg copied onto it and cp2a-recover.sh from the stick is run as
+# root. Once per insertion; polls so a stick plugged in after the boot works too.
+# The rootfs, when it mounted, is at /mnt/root (`retry` clears the boot marker and reboots).
+MNT=/mnt/usb
+mkdir -p $MNT
+while :; do
+    for m in /tmp/usb-seen-*; do
+        [ -e "$m" ] || continue
+        [ -b "/dev/${m##*/usb-seen-}" ] || rm -f "$m"
+    done
+    for dev in /dev/sd?1 /dev/sd?; do
+        [ -b "$dev" ] || continue
+        name=${dev##*/}
+        [ -e "/tmp/usb-seen-$name" ] && continue
+        touch "/tmp/usb-seen-$name"
+        mount -t vfat "$dev" $MNT 2>/dev/null || { echo "usb-recover: cannot mount $dev"; continue; }
+        echo "usb-recover: stick $dev mounted"
+        dmesg > $MNT/cp2a-dmesg.log 2>/dev/null
+        if [ -f $MNT/cp2a-recover.sh ]; then
+            echo "usb-recover: running cp2a-recover.sh"
+            sh $MNT/cp2a-recover.sh > /tmp/usb-recover.log 2>&1
+            cp /tmp/usb-recover.log $MNT/cp2a-recover.log 2>/dev/null
+        fi
+        sync
+        umount $MNT
+        echo "usb-recover: done with $dev, remove the stick"
+    done
+    sleep 2
+done

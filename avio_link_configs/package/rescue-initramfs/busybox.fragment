@@ -84,6 +84,10 @@ CONFIG_FEATURE_IP_LINK=y
 CONFIG_UDHCPD=y
 # CONFIG_FEATURE_UDHCPD_BASE_IP_ON_MAC is not set
 CONFIG_TELNETD=y
+# without it telnetd only works under inetd and `telnetd -p 23` exits at once
+CONFIG_FEATURE_TELNETD_STANDALONE=y
+# without it telnetd looks for BSD ptys (/dev/ptyXX) and dies with "can't find free pty"
+CONFIG_FEATURE_DEVPTS=y
 CONFIG_NC=y
 CONFIG_NC_SERVER=y
 CONFIG_NC_EXTRA=y
