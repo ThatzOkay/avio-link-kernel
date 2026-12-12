@@ -18,6 +18,10 @@ cannot kill dd), no reboot after a failed or unverified write. While a partition
 script keeps ONE ssh session open and starts no new logins: a new login would run programs from the
 rootfs that is being replaced.
 
+The pairing state (/etc/avio-link: key, bluetooth, pair) lives on the rootfs, which a flash replaces. With --flash it
+is copied to images/state/ before the write and put back after the reboot, so the dongle stays paired with the
+head unit and the phones. --no-keep-state skips both. The copy holds the shared key: keep it private (mode 0600).
+
 The dongle is root@10.10.10.1. The ssh key is --key, $AVIO_SSH_KEY, or carlinkit_ssh in $CARLINKIT_DIR.
 Host key checking is off on purpose: point-to-point USB link, and the host key changes with every
 reflash. Recovery if a flash breaks the dongle: SPI clip + flashrom with the backups of the partitions.
@@ -30,6 +34,8 @@ CARLINKIT_DIR = Path(os.environ.get("CARLINKIT_DIR", Path.home() / "Projects/Rev
 HOST = "10.10.10.1"
 CONFIRM = "FLASH-UPDATE"
 DEV_DIR = "/tmp/cp2a-update"
+STATE_DIR = "/etc/avio-link"
+STATE_ITEMS = ("key", "bluetooth", "pair")  # the pairing key, the paired phones, the CarPlay pairing
 PRODUCTS = {"Avio Link", "Avio Link NCM", "CP2A Lab serial"}  # USB product strings of the dongle
 
 
@@ -108,6 +114,38 @@ class Dongle:
             time.sleep(3)
         return False
 
+    def state_hash(self, base=STATE_DIR):
+        """sha256 of the pairing key on the dongle, or '' when it has none."""
+        return self.run(f"sha256sum {base}/key 2>/dev/null | cut -d' ' -f1", check=False)
+
+    def backup_state(self, path):
+        """Copy the pairing state (key, bluetooth, pair) from the dongle into a tar on the host.
+        Returns the number of bytes; 0 means the dongle had no state (unpaired)."""
+        remote = (f"cd {STATE_DIR} && set -- $(ls -d {' '.join(STATE_ITEMS)} 2>/dev/null) && "
+                  '[ $# -gt 0 ] && tar c "$@"; true')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old = os.umask(0o077)
+        try:
+            with open(path, "wb") as f:
+                r = subprocess.run(self.ssh + [remote], stdout=f, stderr=subprocess.PIPE, timeout=60)
+        finally:
+            os.umask(old)
+        if r.returncode != 0:
+            path.unlink(missing_ok=True)
+            raise RuntimeError(f"state backup failed ({r.returncode}): {r.stderr.decode().strip()}")
+        size = path.stat().st_size
+        if size == 0:
+            path.unlink()
+        return size
+
+    def restore_state(self, path, base=STATE_DIR):
+        """Put a state tar from backup_state back and sync it to flash."""
+        with open(path, "rb") as f:
+            r = subprocess.run(self.ssh + [f"mkdir -p {base} && tar x -C {base} && sync"], stdin=f,
+                               capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            raise RuntimeError(f"state restore failed ({r.returncode}): {r.stderr.strip()}")
+
     def send_package(self, path):
         """Unpack the package tar straight into the dongle's RAM (no second copy)."""
         with open(path, "rb") as f:
@@ -179,6 +217,8 @@ def main():
     ap.add_argument("--flash", action="store_true", help="write to the flash after the check (default: check only)")
     ap.add_argument("--only", choices=["rootfs"], help="write only the rootfs even if the package has a kernel")
     ap.add_argument("--yes", action="store_true", help="do not ask before flashing")
+    ap.add_argument("--no-keep-state", action="store_true",
+                    help="do not carry the pairing state (key, phones) over the flash")
     args = ap.parse_args()
 
     key = args.key or Path(os.environ.get("AVIO_SSH_KEY", CARLINKIT_DIR / "carlinkit_ssh"))
@@ -219,6 +259,17 @@ def main():
         if input(f"Write {what} now? Do not power off. Type {word} to continue: ") != word:
             dongle.run(f"rm -rf {DEV_DIR}", check=False)
             die("not confirmed, nothing was written")
+    state = None
+    if not args.no_keep_state:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        state = REPO / "images" / "state" / f"avio-link-state-{stamp}.tar"
+        size = dongle.backup_state(state)
+        before = dongle.state_hash()
+        if size:
+            say(f"pairing state saved to {state} ({size} bytes, key {before[:12] or 'none'})")
+        else:
+            say("the dongle has no pairing state (unpaired), nothing to carry over")
+            state = None
     say("flashing (a few minutes), do not unplug")
     started = time.time()
     verified, lines = dongle.flash_and_reboot(args.only)
@@ -244,6 +295,19 @@ def main():
     if not verified and not (up.isdigit() and int(up) < time.time() - started):
         die(f"the dongle did not reboot after the flash (uptime {up or '?'} s): the partitions are written and verified, "
             "reboot it by hand (echo b > /proc/sysrq-trigger)")
+    if state:
+        try:
+            dongle.restore_state(state)
+            after = dongle.state_hash()
+            if after != before:
+                say(f"WARNING: the key on the dongle is {after[:12] or 'missing'} after the restore, expected {before[:12]}; "
+                    f"the saved copy is {state}")
+            else:
+                # the bridge reads the key and the stored phones when it starts: restart it, supervise brings it back
+                dongle.run("killall avio-bridge 2>/dev/null; true", check=False)
+                say(f"pairing state restored (key {after[:12]}), bridge restarted")
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            say(f"WARNING: could not restore the pairing state: {e}; the saved copy is {state}")
     say("back:", dongle.run("uname -r; cat /etc/avio-link/version; pgrep -l avio; tail -4 /tmp/boot.log",
                             timeout=20, check=False).replace("\n", " | "))
     say("done")
