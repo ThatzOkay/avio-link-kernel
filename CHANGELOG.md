@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/ThatzOkay/avio-link-kernel/compare/avio-link-kernel-v1.0.0...avio-link-kernel-v1.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **updater:** keep the pairing state over a rootfs flash ([9a0bf39](https://github.com/ThatzOkay/avio-link-kernel/commit/9a0bf39ff76ab1960d0bd7257873f97b1b244d51))
+* **updater:** keep the pairing state over a rootfs flash ([b737e22](https://github.com/ThatzOkay/avio-link-kernel/commit/b737e225a46cd45b637c59b40c384ff8e3d38eff))
+
 ## 1.0.0 (2026-12-11)
 
 
