@@ -18,9 +18,11 @@ cannot kill dd), no reboot after a failed or unverified write. While a partition
 script keeps ONE ssh session open and starts no new logins: a new login would run programs from the
 rootfs that is being replaced.
 
-The pairing state (/etc/avio-link: key, bluetooth, pair) lives on the rootfs, which a flash replaces. With --flash it
-is copied to images/state/ before the write and put back after the reboot, so the dongle stays paired with the
-head unit and the phones. --no-keep-state skips both. The copy holds the shared key: keep it private (mode 0600).
+The user state lives on the rootfs, which a flash replaces: the pairing key, the paired phones and the CarPlay
+pairing (/etc/avio-link), the ssh login keys (/root/.ssh/authorized_keys) and the ssh host key. With --flash it is
+copied to images/state/ before the write and put back after the reboot, so the dongle stays paired with the head
+unit and the phones and ssh keeps working without a host key warning. --no-keep-state skips both. The copy holds
+secrets: keep it private (mode 0600).
 
 The dongle is root@10.10.10.1. The ssh key is --key, $AVIO_SSH_KEY, or carlinkit_ssh in $CARLINKIT_DIR.
 Host key checking is off on purpose: point-to-point USB link, and the host key changes with every
@@ -34,8 +36,11 @@ CARLINKIT_DIR = Path(os.environ.get("CARLINKIT_DIR", Path.home() / "Projects/Rev
 HOST = "10.10.10.1"
 CONFIRM = "FLASH-UPDATE"
 DEV_DIR = "/tmp/cp2a-update"
-STATE_DIR = "/etc/avio-link"
-STATE_ITEMS = ("key", "bluetooth", "pair")  # the pairing key, the paired phones, the CarPlay pairing
+# Paths relative to /: the pairing key, the paired phones, the CarPlay pairing, the ssh host key, the ssh login keys.
+STATE_ITEMS = ("etc/avio-link/key", "etc/avio-link/bluetooth", "etc/avio-link/pair",
+               "etc/avio-link/dropbear_ed25519_host_key", "etc/avio-link/dropbear_ed25519_host_key.pub",
+               "root/.ssh/authorized_keys")
+KEY_FILE = "etc/avio-link/key"
 PRODUCTS = {"Avio Link", "Avio Link NCM", "CP2A Lab serial"}  # USB product strings of the dongle
 
 
@@ -114,14 +119,18 @@ class Dongle:
             time.sleep(3)
         return False
 
-    def state_hash(self, base=STATE_DIR):
-        """sha256 of the pairing key on the dongle, or '' when it has none."""
-        return self.run(f"sha256sum {base}/key 2>/dev/null | cut -d' ' -f1", check=False)
+    def state_hash(self, base="/"):
+        """sha256 of everything in the state (pairing key, ssh keys), or '' when the dongle has none."""
+        return self.run(f"cd {base} && find {' '.join(STATE_ITEMS)} -type f 2>/dev/null | sort | xargs sha256sum 2>/dev/null "
+                        "| sha256sum | cut -d' ' -f1; true", check=False)
+
+    def key_hash(self, base="/"):
+        return self.run(f"sha256sum {base.rstrip('/')}/{KEY_FILE} 2>/dev/null | cut -d' ' -f1", check=False)
 
     def backup_state(self, path):
-        """Copy the pairing state (key, bluetooth, pair) from the dongle into a tar on the host.
-        Returns the number of bytes; 0 means the dongle had no state (unpaired)."""
-        remote = (f"cd {STATE_DIR} && set -- $(ls -d {' '.join(STATE_ITEMS)} 2>/dev/null) && "
+        """Copy the state (pairing, phones, ssh keys) from the dongle into a tar on the host.
+        Returns the number of bytes; 0 means the dongle had none of it."""
+        remote = (f"cd / && set -- $(ls -d {' '.join(STATE_ITEMS)} 2>/dev/null) && "
                   '[ $# -gt 0 ] && tar c "$@"; true')
         path.parent.mkdir(parents=True, exist_ok=True)
         old = os.umask(0o077)
@@ -138,10 +147,10 @@ class Dongle:
             path.unlink()
         return size
 
-    def restore_state(self, path, base=STATE_DIR):
+    def restore_state(self, path, base="/"):
         """Put a state tar from backup_state back and sync it to flash."""
         with open(path, "rb") as f:
-            r = subprocess.run(self.ssh + [f"mkdir -p {base} && tar x -C {base} && sync"], stdin=f,
+            r = subprocess.run(self.ssh + [f"mkdir -p {base} && tar x -C {base} && chmod 700 {base.rstrip('/')}/root/.ssh 2>/dev/null; sync"], stdin=f,
                                capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
             raise RuntimeError(f"state restore failed ({r.returncode}): {r.stderr.strip()}")
@@ -266,9 +275,11 @@ def main():
         size = dongle.backup_state(state)
         before = dongle.state_hash()
         if size:
-            say(f"pairing state saved to {state} ({size} bytes, key {before[:12] or 'none'})")
+            with tarfile.open(state) as t:
+                names = [m.name for m in t.getmembers() if m.isfile()]
+            say(f"state saved to {state} ({size} bytes, {len(names)} files: " + ", ".join(Path(n).name for n in names) + ")")
         else:
-            say("the dongle has no pairing state (unpaired), nothing to carry over")
+            say("the dongle has no state (unpaired, no ssh keys), nothing to carry over")
             state = None
     say("flashing (a few minutes), do not unplug")
     started = time.time()
@@ -300,12 +311,11 @@ def main():
             dongle.restore_state(state)
             after = dongle.state_hash()
             if after != before:
-                say(f"WARNING: the key on the dongle is {after[:12] or 'missing'} after the restore, expected {before[:12]}; "
-                    f"the saved copy is {state}")
+                say(f"WARNING: the restored state on the dongle differs from what was saved; the saved copy is {state}")
             else:
                 # the bridge reads the key and the stored phones when it starts: restart it, supervise brings it back
                 dongle.run("killall avio-bridge 2>/dev/null; true", check=False)
-                say(f"pairing state restored (key {after[:12]}), bridge restarted")
+                say("state restored (pairing, phones, ssh keys), bridge restarted")
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             say(f"WARNING: could not restore the pairing state: {e}; the saved copy is {state}")
     say("back:", dongle.run("uname -r; cat /etc/avio-link/version; pgrep -l avio; tail -4 /tmp/boot.log",
