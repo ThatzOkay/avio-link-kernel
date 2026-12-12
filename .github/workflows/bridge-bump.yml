@@ -1,0 +1,80 @@
+name: bridge-bump
+
+# The rootfs pins one avio-bridge release (AVIO_BRIDGE_VERSION in package/avio-bridge/avio-bridge.mk).
+# When a newer bridge release exists this opens a PR that moves the pin; merging it lets release-please
+# cut a new rootfs release, and the release workflow builds the image with that bridge.
+# Triggers: a daily check, a repository_dispatch of type avio-bridge-release (client_payload.tag) that the
+# avio-bridge release workflow can send for an immediate run, and a manual run (optionally for one tag).
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  repository_dispatch:
+    types: [avio-bridge-release]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: avio-bridge tag to move the pin to (for example v0.7.0); empty means the latest release
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      REPO: ThatzOkay/avio-bridge
+      MK: avio_link_configs/package/avio-bridge/avio-bridge.mk
+      GH_TOKEN: ${{ github.token }}
+      INPUT_TAG: ${{ inputs.tag }}
+      PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Find the tag to pin
+        id: tag
+        run: |
+          TAG="${INPUT_TAG:-$PAYLOAD_TAG}"
+          if [ -z "$TAG" ]; then
+            TAG=$(curl -fsIL --max-time 15 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed -n 's|.*/releases/tag/||p')
+          fi
+          printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a release tag: '$TAG'" >&2; exit 1; }
+          CUR=$(sed -n 's/^AVIO_BRIDGE_VERSION = //p' "$MK")
+          [ -n "$CUR" ] || { echo "no AVIO_BRIDGE_VERSION line in $MK" >&2; exit 1; }
+          echo "pinned v$CUR, requested $TAG"
+          if [ "v$CUR" = "$TAG" ] || [ "$(printf 'v%s\n%s\n' "$CUR" "$TAG" | sort -V | tail -n1)" != "$TAG" ]; then
+            echo "nothing to do: $TAG is not newer than v$CUR"
+            echo "bump=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # the assets the package downloads must exist before the pin moves
+          for f in avio-bridge-armv7 SHA256SUMS; do
+            curl -fsIL -o /dev/null "https://github.com/$REPO/releases/download/$TAG/$f" || { echo "$TAG has no $f yet" >&2; exit 1; }
+          done
+          if [ -n "$(gh pr list --state open --head "chore/bridge-$TAG" --json number -q '.[].number')" ]; then
+            echo "a PR for $TAG is already open"
+            echo "bump=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "bump=yes" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "cur=v$CUR" >> "$GITHUB_OUTPUT"
+
+      - name: Open the PR
+        if: steps.tag.outputs.bump == 'yes'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          CUR: ${{ steps.tag.outputs.cur }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "chore/bridge-$TAG"
+          sed -i "s/^AVIO_BRIDGE_VERSION = .*/AVIO_BRIDGE_VERSION = ${TAG#v}/" "$MK"
+          git commit -am "fix(bridge): update avio-bridge to $TAG"
+          git push origin "chore/bridge-$TAG"
+          gh pr create --base main --head "chore/bridge-$TAG" \
+            --title "fix(bridge): update avio-bridge to $TAG" \
+            --body "Moves the pinned avio-bridge from $CUR to $TAG ([release notes](https://github.com/$REPO/releases/tag/$TAG)). Merging this lets release-please open the next rootfs release, which bundles this bridge. Retitle to \`feat(bridge): ...\` if the bridge release is a feature release."
