@@ -4,15 +4,12 @@
 #
 ################################################################################
 
-# Always the latest GitHub release: the tag comes from the redirect of /releases/latest
-# (no API, no rate limit; drafts and pre-releases are never "latest"). The downloaded file is
-# cached per tag in dl/avio-bridge-<tag>/, so a new release is fetched once and an old one is not downloaded again.
-# AVIO_BRIDGE_VERSION=x.y.z on the make command line builds that release instead.
-# The fallback is only used when GitHub cannot be reached while make parses this file.
-AVIO_BRIDGE_FALLBACK_VERSION = 0.3.0
+# Pinned to one avio-bridge release, so a rootfs release always contains the same bridge and a rebuild
+# of a tag gives the same image. The bridge-bump workflow opens a PR that changes the version line below
+# when a new bridge release appears (keep it a single `AVIO_BRIDGE_VERSION = x.y.z` line).
+# AVIO_BRIDGE_VERSION=x.y.z on the make command line builds another release instead.
 AVIO_BRIDGE_REPO = https://github.com/ThatzOkay/avio-bridge
-AVIO_BRIDGE_VERSION ?= $(or $(strip $(shell curl -fsIL --max-time 10 -o /dev/null -w '%{url_effective}' \
-	$(AVIO_BRIDGE_REPO)/releases/latest 2>/dev/null | sed -n 's|.*/releases/tag/v||p')),$(AVIO_BRIDGE_FALLBACK_VERSION))
+AVIO_BRIDGE_VERSION = 0.6.0
 AVIO_BRIDGE_SITE = $(AVIO_BRIDGE_REPO)/releases/download/v$(AVIO_BRIDGE_VERSION)
 AVIO_BRIDGE_SOURCE = avio-bridge-armv7
 # The asset name has no version in it, so give every release its own cache dir under dl/.
@@ -20,7 +17,7 @@ AVIO_BRIDGE_SOURCE = avio-bridge-armv7
 AVIO_BRIDGE_DL_SUBDIR = avio-bridge-$(AVIO_BRIDGE_VERSION)
 AVIO_BRIDGE_LICENSE = GPL-3.0-or-later
 
-# No avio-bridge.hash on purpose: the version is not known in advance. Instead the binary is
+# No avio-bridge.hash on purpose: the pin moves with every bridge release. Instead the binary is
 # checked against the SHA256SUMS published with the same release before it is used.
 # The release asset is the binary itself, not an archive.
 define AVIO_BRIDGE_EXTRACT_CMDS

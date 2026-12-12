@@ -80,3 +80,13 @@ jobs:
           cp kernel-cp2a/cp2a-full-16M.bin "cp2a-full-16M-$TAG.bin"
           sha256sum "cp2a-full-16M-$TAG.bin" avio-link-cp2a-update-*.tar > SHA256SUMS
           gh release upload "$TAG" "cp2a-full-16M-$TAG.bin" avio-link-cp2a-update-*.tar SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Name the bundled avio-bridge in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BRIDGE=$(sed -n 's/^AVIO_BRIDGE_VERSION = //p' avio_link_configs/package/avio-bridge/avio-bridge.mk)
+          BODY=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body)
+          case "$BODY" in *"Bundled avio-bridge"*) exit 0 ;; esac
+          printf '%s\n\nBundled avio-bridge: [v%s](https://github.com/ThatzOkay/avio-bridge/releases/tag/v%s)\n' "$BODY" "$BRIDGE" "$BRIDGE" \
+            | gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file -
