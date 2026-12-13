@@ -9,7 +9,7 @@
 # when a new bridge release appears (keep it a single `AVIO_BRIDGE_VERSION = x.y.z` line).
 # AVIO_BRIDGE_VERSION=x.y.z on the make command line builds another release instead.
 AVIO_BRIDGE_REPO = https://github.com/ThatzOkay/avio-bridge
-AVIO_BRIDGE_VERSION = 0.6.0
+AVIO_BRIDGE_VERSION = 0.8.6
 AVIO_BRIDGE_SITE = $(AVIO_BRIDGE_REPO)/releases/download/v$(AVIO_BRIDGE_VERSION)
 AVIO_BRIDGE_SOURCE = avio-bridge-armv7
 # The asset name has no version in it, so give every release its own cache dir under dl/.
