@@ -15,6 +15,25 @@ chmod 1777 /tmp
 mkdir -p /run/dbus /tmp/dbus
 dbus-uuidgen --ensure 2>/dev/null
 hostname avio-link
+# CarPlay over USB: the lockdown identity of this dongle. avio-bridge reads the SystemBUID from
+# /var/lib/lockdown/SystemConfiguration.plist (a symlink into /etc/avio-link/lockdown); made once per
+# dongle, so the iPhone's pairing stays valid across boots.
+_conf=/etc/avio-link/lockdown/SystemConfiguration.plist
+if [ ! -s $_conf ]; then
+    mkdir -p /etc/avio-link/lockdown
+    _buid=$(cat /proc/sys/kernel/random/uuid | tr 'a-f' 'A-F')
+    cat > $_conf.new <<EOF2
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>SystemBUID</key>
+	<string>$_buid</string>
+</dict>
+</plist>
+EOF2
+    mv $_conf.new $_conf
+fi
 ifconfig lo up
 # USB-A VBUS enable (GPIO1 pin 7, as stock init_gpio.sh): without it the port has no power.
 . /etc/init.d/net-lib.sh
