@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/ThatzOkay/avio-link-kernel/compare/avio-link-kernel-v1.0.1...avio-link-kernel-v1.1.0) (2026-12-14)
+
+
+### Features
+
+* **rootfs:** give the dongle a lockdown SystemBUID for wired CarPlay ([6ecb4f8](https://github.com/ThatzOkay/avio-link-kernel/commit/6ecb4f8c27edc5c9f815df7e22ce1f842d5ec98b))
+* **rootfs:** give the dongle a lockdown SystemBUID for wired CarPlay ([1c248f5](https://github.com/ThatzOkay/avio-link-kernel/commit/1c248f59d912aef6704dbcaa65c71cdb77164743))
+
+
+### Bug Fixes
+
+* **bridge:** update avio-bridge to v0.9.0 ([183a12d](https://github.com/ThatzOkay/avio-link-kernel/commit/183a12d7be858e002670f787e4f056a1b3dffeec))
+* **bridge:** update avio-bridge to v0.9.0 ([2615326](https://github.com/ThatzOkay/avio-link-kernel/commit/26153268fcec8bba01822a573888968a3fda2312))
+
 ## [1.0.1](https://github.com/ThatzOkay/avio-link-kernel/compare/avio-link-kernel-v1.0.0...avio-link-kernel-v1.0.1) (2026-12-12)
 
 
